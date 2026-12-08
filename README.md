@@ -36,7 +36,8 @@ Versi saat ini: `0.12.0` (versionCode 12).
   `repo`, `read:user`, dan `delete_repo` (untuk menghapus repository).
 - **Token tersimpan terenkripsi** memakai `EncryptedSharedPreferences` (kunci dari Android Keystore).
   Token tidak pernah ditulis ke log. Token yang tidak valid (401) otomatis dihapus.
-- **Riwayat commit**: tab Commits di detail repo menampilkan pesan, author, tanggal, dan hash. Ketuk satu commit untuk melihat daftar file yang berubah beserta jumlah baris (+/-).\n- **Branches**: tab Branches untuk memilih branch aktif yang dipakai di tab Files dan Commits.\n- **Activity**: daftar aktivitas GitHub kamu (sampai 50 item), dengan tombol refresh.\n- **Settings**: pesan commit default untuk upload, notifikasi upload (aktif setelah langkah 11), logout dengan konfirmasi, dan info versi aplikasi.\n- **Repository**: daftar semua repo yang bisa diakses akun, dengan badge Public/Private,
+- **Riwayat commit**: tab Commits di detail repo menampilkan pesan, author, tanggal, dan hash. Ketuk satu commit untuk melihat daftar file yang berubah beserta jumlah baris (+/-).\n- **Branches**: tab Branches untuk memilih branch aktif yang dipakai di tab Files dan Commits.\n- **Activity**: daftar aktivitas GitHub kamu (sampai 50 item), dengan tombol refresh.\n- **Settings**: pesan commit default untuk upload, notifikasi upload (aktif setelah langkah 11), logout dengan konfirmasi, dan info versi aplikasi.\n- **Navigasi**: menu hamburger (drawer) di header, dan tombol upload di tengah bawah.
+- **Repository**: daftar semua repo yang bisa diakses akun, dengan badge Public/Private,
   branch default, bintang, dan tanggal update. Bisa dibuat lewat dialog New Repository.
 - **Repository**: di detail repo, menu titik tiga berisi Edit deskripsi, Ubah Public/Private, dan Hapus repository (dengan konfirmasi mengetik nama repo).
 - **Profil**: halaman profil GitHub lengkap (repo publik, followers, following, perusahaan, lokasi, website), dibuka dari Dashboard.

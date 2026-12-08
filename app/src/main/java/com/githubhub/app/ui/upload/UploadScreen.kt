@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,6 +53,14 @@ import com.githubhub.app.ui.theme.OnSurface
 import com.githubhub.app.ui.theme.OnSurfaceMuted
 import com.githubhub.app.ui.theme.Pink
 import com.githubhub.app.ui.theme.Surface
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Folder
 
 private val SuccessGreen = Color(0xFF3FB950)
 
@@ -207,7 +216,24 @@ private fun SourceCard(
         colors = CardDefaults.cardColors(containerColor = Surface),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("Sumber project", fontWeight = FontWeight.SemiBold, color = OnSurface)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Pink.copy(alpha = 0.08f))
+                    .padding(vertical = 20.dp, horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(Icons.Filled.CloudUpload, contentDescription = null, tint = Pink, modifier = Modifier.size(56.dp))
+                Spacer(Modifier.height(8.dp))
+                Text("Pilih Folder atau ZIP", fontWeight = FontWeight.SemiBold, color = OnSurface)
+                Text(
+                    "Upload seluruh isi project ke GitHub dengan mudah",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OnSurfaceMuted,
+                    textAlign = TextAlign.Center,
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
@@ -216,13 +242,21 @@ private fun SourceCard(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Pink, contentColor = Color.Black),
-                ) { Text("Pilih Folder") }
+                ) {
+                    Icon(Icons.Filled.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Pilih Folder")
+                }
                 OutlinedButton(
                     onClick = onPickZip,
                     enabled = !state.uploading,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(16.dp),
-                ) { Text("Pilih ZIP") }
+                ) {
+                    Icon(Icons.Filled.Archive, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Pilih ZIP")
+                }
             }
             Spacer(Modifier.height(12.dp))
             Text("Untuk ZIP:", color = OnSurfaceMuted, style = MaterialTheme.typography.bodySmall)
