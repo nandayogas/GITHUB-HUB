@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.githubhub.app.ui.theme.AppTheme
 
 /**
  * Pengaturan aplikasi yang tidak sensitif. Disimpan di SharedPreferences biasa.
@@ -15,6 +16,7 @@ object AppSettings {
     private const val PREFS = "app_settings"
     private const val KEY_NOTIFY = "notify_upload"
     private const val KEY_COMMIT = "default_commit_message"
+    private const val KEY_DARK = "dark_theme"
 
     private var prefs: SharedPreferences? = null
 
@@ -35,6 +37,12 @@ object AppSettings {
         _notifyUpload.value = p?.getBoolean(KEY_NOTIFY, true) ?: true
         _commitMessage.value = p?.getString(KEY_COMMIT, DEFAULT_COMMIT_MESSAGE)
             ?.takeIf { it.isNotBlank() } ?: DEFAULT_COMMIT_MESSAGE
+        AppTheme.isDark = p?.getBoolean(KEY_DARK, true) ?: true
+    }
+
+    fun setDarkTheme(enabled: Boolean) {
+        AppTheme.isDark = enabled
+        write { it.putBoolean(KEY_DARK, enabled) }
     }
 
     fun setNotifyUpload(enabled: Boolean) {

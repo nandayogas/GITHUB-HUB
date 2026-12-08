@@ -38,6 +38,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     private val tokenStore = TokenStore(context)
 
     override suspend fun doWork(): Result {
+        AppSettings.init(applicationContext)
         val token = tokenStore.getToken() ?: return fail("Belum login. Silakan login ulang.")
         val kind = inputData.getString(KEY_KIND)
         val uriString = inputData.getString(KEY_URI)
@@ -145,7 +146,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
             val lfsNote = if (lfsPaths.isNotEmpty()) " (${lfsPaths.size} lewat Git LFS)" else ""
             val summary = "Upload berhasil: $total file ke $repo ($branch).$lfsNote"
-            notifyDone(summary)
+            if (AppSettings.notifyUpload.value) notifyDone(summary)
             Result.success(workDataOf(KEY_RESULT to summary))
         } catch (e: CancellationException) {
             throw e

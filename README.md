@@ -23,7 +23,7 @@ oleh GitHub Actions setiap kali ada `git push`.
 | 9 | Hapus repository, edit deskripsi, Public/Private, halaman profil GitHub, tombol Upload di Dashboard | Selesai |
 | 10 | Tab Activity, Settings (pengaturan upload, notifikasi, logout, info aplikasi). Tema terang ditunda ke langkah 12 | Selesai |
 | 11 | Upload di background (WorkManager), hapus folder dengan konfirmasi, dukungan Git LFS | Selesai |
-| 12 | Pemolesan tampilan (termasuk tema terang), tinjauan error, dokumentasi rilis | Belum |
+| 12 | Pemolesan tampilan (termasuk tema terang), tinjauan error, dokumentasi rilis | Selesai |
 
 Versi saat ini: `0.12.0` (versionCode 12).
 
@@ -146,7 +146,14 @@ APK ke orang lain, buat GitHub Release (lihat bagian berikut).
 
 ### Membuat Release untuk dibagikan
 
-Setelah langkah 12, release akan dibuat otomatis dari tag versi. Sampai saat itu, buat manual:
+Release dibuat otomatis saat tag versi di-push. Workflow `release.yml` membangun APK dan mengunggahnya ke halaman Release:
+
+```bash
+git tag v0.12.0
+git push origin v0.12.0
+```
+
+Cara manual, kalau workflow tidak dipakai:
 
 1. Buka repo, lalu **Releases** → **Draft a new release**.
 2. Isi tag, misalnya `v0.11.0`.

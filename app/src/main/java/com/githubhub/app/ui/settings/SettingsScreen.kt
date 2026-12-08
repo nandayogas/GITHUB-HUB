@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.githubhub.app.data.AppSettings
+import com.githubhub.app.ui.theme.AppTheme
 import com.githubhub.app.ui.theme.OnSurface
 import com.githubhub.app.ui.theme.OnSurfaceMuted
 import com.githubhub.app.ui.theme.Pink
@@ -117,7 +118,7 @@ fun SettingsScreen(onLogout: () -> Unit) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Beri tahu saat upload selesai", color = OnSurface, fontWeight = FontWeight.Medium)
                     Text(
-                        "Aktif setelah upload berjalan di background (langkah 11).",
+                        "Muncul saat upload di background selesai.",
                         style = MaterialTheme.typography.bodySmall,
                         color = OnSurfaceMuted,
                     )
@@ -129,10 +130,26 @@ fun SettingsScreen(onLogout: () -> Unit) {
             }
         }
 
+        SettingsCard(title = "Tampilan") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Mode gelap", color = OnSurface, fontWeight = FontWeight.Medium)
+                    Text(
+                        "Matikan untuk memakai tema terang.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OnSurfaceMuted,
+                    )
+                }
+                Switch(
+                    checked = AppTheme.isDark,
+                    onCheckedChange = { AppSettings.setDarkTheme(it) },
+                )
+            }
+        }
+
         SettingsCard(title = "Aplikasi") {
             InfoRow("Nama", "GitHub Hub")
             InfoRow("Versi", versionName)
-            InfoRow("Tema", "Gelap (tema terang menyusul di langkah 12)")
             InfoRow("Kode sumber", "github.com/nandayogas/GITHUB-HUB")
         }
     }
