@@ -7,6 +7,10 @@ import java.net.URL
 
 class GitHubApiException(message: String, val code: Int = -1) : Exception(message)
 
+/** Mengembalikan null jika field tidak ada atau bernilai null di JSON. */
+internal fun JSONObject.stringOrNull(key: String): String? =
+    if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() && it != "null" }
+
 /** Helper HTTP tunggal untuk semua panggilan GitHub. Token tidak pernah dicatat ke log. */
 internal object GitHubHttp {
 
@@ -14,7 +18,10 @@ internal object GitHubHttp {
         send(url, "GET", token, null, "application/vnd.github+json")
 
     fun postForm(url: String, form: String): String =
-        send(url, "POST", null, form, "application/json")
+        send(url, "POST", null, form, "application/json", "application/x-www-form-urlencoded")
+
+    fun postJson(url: String, token: String, json: String): String =
+        send(url, "POST", token, json, "application/vnd.github+json", "application/json")
 
     fun parseObject(text: String): JSONObject =
         try {
@@ -36,6 +43,7 @@ internal object GitHubHttp {
         token: String?,
         body: String?,
         accept: String,
+        contentType: String = "application/x-www-form-urlencoded",
     ): String {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = method
@@ -47,7 +55,7 @@ internal object GitHubHttp {
             if (token != null) setRequestProperty("Authorization", "Bearer $token")
             if (body != null) {
                 doOutput = true
-                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                setRequestProperty("Content-Type", contentType)
                 outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             }
         }
@@ -60,10 +68,19 @@ internal object GitHubHttp {
                 401 -> throw GitHubApiException("Sesi login tidak valid. Silakan login ulang.", code)
                 403 -> throw GitHubApiException("Akses ditolak atau batas API tercapai. Coba lagi nanti.", code)
                 404 -> throw GitHubApiException("Data tidak ditemukan.", code)
-                else -> throw GitHubApiException("Permintaan gagal (HTTP $code)", code)
+                else -> throw GitHubApiException(errorMessage(text, code), code)
             }
         } finally {
             conn.disconnect()
         }
+    }
+
+    private fun errorMessage(text: String, code: Int): String {
+        val json = try { JSONObject(text) } catch (e: Exception) { return "Permintaan gagal (HTTP $code)" }
+        val detail = json.optJSONArray("errors")?.optJSONObject(0)?.optString("message")
+        val message = json.optString("message")
+        return detail?.takeIf { it.isNotBlank() }
+            ?: message.takeIf { it.isNotBlank() }
+            ?: "Permintaan gagal (HTTP $code)"
     }
 }

@@ -144,7 +144,7 @@ private fun RepoCard(repo: Repo) {
 }
 
 @Composable
-private fun VisibilityBadge(isPrivate: Boolean) {
+internal fun VisibilityBadge(isPrivate: Boolean) {
     val color = if (isPrivate) OnSurfaceMuted else Pink
     Box(
         modifier = Modifier

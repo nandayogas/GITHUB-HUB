@@ -22,6 +22,10 @@ data class GitHubUser(
     val name: String?,
     val avatarUrl: String?,
     val htmlUrl: String?,
+    val bio: String? = null,
+    val publicRepos: Int = 0,
+    val followers: Int = 0,
+    val following: Int = 0,
 )
 
 /** Harus dipanggil dari thread IO (lihat AuthViewModel). */
@@ -78,9 +82,13 @@ object GitHubAuthApi {
         val json = GitHubHttp.parseObject(GitHubHttp.get(USER_URL, token))
         return GitHubUser(
             login = json.getString("login"),
-            name = json.optString("name").takeIf { it.isNotBlank() },
-            avatarUrl = json.optString("avatar_url").takeIf { it.isNotBlank() },
-            htmlUrl = json.optString("html_url").takeIf { it.isNotBlank() },
+            name = json.stringOrNull("name"),
+            avatarUrl = json.stringOrNull("avatar_url"),
+            htmlUrl = json.stringOrNull("html_url"),
+            bio = json.stringOrNull("bio"),
+            publicRepos = json.optInt("public_repos", 0),
+            followers = json.optInt("followers", 0),
+            following = json.optInt("following", 0),
         )
     }
 

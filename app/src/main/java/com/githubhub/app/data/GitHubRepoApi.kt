@@ -35,10 +35,22 @@ object GitHubRepoApi {
         return result
     }
 
-    private fun parseRepo(o: JSONObject) = Repo(
+    /** Membuat repository baru di akun yang sedang login. */
+    fun createRepo(token: String, name: String, description: String?, isPrivate: Boolean): Repo {
+        val body = JSONObject()
+            .put("name", name)
+            .put("private", isPrivate)
+        if (!description.isNullOrBlank()) body.put("description", description)
+        val json = GitHubHttp.parseObject(
+            GitHubHttp.postJson("https://api.github.com/user/repos", token, body.toString())
+        )
+        return parseRepo(json)
+    }
+
+    internal fun parseRepo(o: JSONObject) = Repo(
         name = o.getString("name"),
         fullName = o.getString("full_name"),
-        description = if (o.isNull("description")) null else o.getString("description").takeIf { it.isNotBlank() },
+        description = o.stringOrNull("description"),
         isPrivate = o.optBoolean("private"),
         defaultBranch = o.optString("default_branch", "main"),
         updatedAt = o.optString("updated_at"),
