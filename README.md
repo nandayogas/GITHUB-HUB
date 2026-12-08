@@ -21,11 +21,11 @@ oleh GitHub Actions setiap kali ada `git push`.
 | 7 | Repository Explorer: buka folder, buat file/folder, edit teks, hapus dengan konfirmasi, unduh | Selesai |
 | 8 | Commit History, tab Commits dan Branches di detail repository | Selesai |
 | 9 | Hapus repository, edit deskripsi, Public/Private, halaman profil GitHub, tombol Upload di Dashboard | Selesai |
-| 10 | Tab Activity, Settings (tema, notifikasi, pengaturan upload, logout, info aplikasi) | Belum |
+| 10 | Tab Activity, Settings (pengaturan upload, notifikasi, logout, info aplikasi). Tema terang ditunda ke langkah 12 | Selesai |
 | 11 | Upload di background (WorkManager), hapus folder dengan konfirmasi, dukungan Git LFS | Belum |
-| 12 | Pemolesan tampilan, tinjauan error, dokumentasi rilis | Belum |
+| 12 | Pemolesan tampilan (termasuk tema terang), tinjauan error, dokumentasi rilis | Belum |
 
-Versi saat ini: `0.10.0` (versionCode 10).
+Versi saat ini: `0.11.0` (versionCode 11).
 
 ---
 
@@ -36,7 +36,7 @@ Versi saat ini: `0.10.0` (versionCode 10).
   `repo`, `read:user`, dan `delete_repo` (untuk menghapus repository).
 - **Token tersimpan terenkripsi** memakai `EncryptedSharedPreferences` (kunci dari Android Keystore).
   Token tidak pernah ditulis ke log. Token yang tidak valid (401) otomatis dihapus.
-- **Riwayat commit**: tab Commits di detail repo menampilkan pesan, author, tanggal, dan hash. Ketuk satu commit untuk melihat daftar file yang berubah beserta jumlah baris (+/-).\n- **Branches**: tab Branches untuk memilih branch aktif yang dipakai di tab Files dan Commits.\n- **Repository**: daftar semua repo yang bisa diakses akun, dengan badge Public/Private,
+- **Riwayat commit**: tab Commits di detail repo menampilkan pesan, author, tanggal, dan hash. Ketuk satu commit untuk melihat daftar file yang berubah beserta jumlah baris (+/-).\n- **Branches**: tab Branches untuk memilih branch aktif yang dipakai di tab Files dan Commits.\n- **Activity**: daftar aktivitas GitHub kamu (sampai 50 item), dengan tombol refresh.\n- **Settings**: pesan commit default untuk upload, notifikasi upload (aktif setelah langkah 11), logout dengan konfirmasi, dan info versi aplikasi.\n- **Repository**: daftar semua repo yang bisa diakses akun, dengan badge Public/Private,
   branch default, bintang, dan tanggal update. Bisa dibuat lewat dialog New Repository.
 - **Repository**: di detail repo, menu titik tiga berisi Edit deskripsi, Ubah Public/Private, dan Hapus repository (dengan konfirmasi mengetik nama repo).
 - **Profil**: halaman profil GitHub lengkap (repo publik, followers, following, perusahaan, lokasi, website), dibuka dari Dashboard.
@@ -149,7 +149,7 @@ APK ke orang lain, buat GitHub Release (lihat bagian berikut).
 Setelah langkah 12, release akan dibuat otomatis dari tag versi. Sampai saat itu, buat manual:
 
 1. Buka repo, lalu **Releases** → **Draft a new release**.
-2. Isi tag, misalnya `v0.10.0`.
+2. Isi tag, misalnya `v0.11.0`.
 3. Unggah file `app-debug.apk` yang sudah diunduh dari Actions.
 4. Publish. Link Release bisa dibagikan ke pengguna.
 

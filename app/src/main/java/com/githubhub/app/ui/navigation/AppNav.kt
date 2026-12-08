@@ -25,6 +25,8 @@ import androidx.navigation.compose.rememberNavController
 import com.githubhub.app.R
 import com.githubhub.app.ui.home.HomeScreen
 import com.githubhub.app.ui.explorer.RepoDetailScreen
+import com.githubhub.app.ui.activity.ActivityScreen
+import com.githubhub.app.ui.settings.SettingsScreen
 import com.githubhub.app.ui.profile.ProfileScreen
 import com.githubhub.app.ui.repos.ReposScreen
 import com.githubhub.app.ui.upload.UploadScreen
@@ -40,7 +42,7 @@ enum class Screen(val route: String, val label: String, val iconRes: Int) {
 }
 
 @Composable
-fun AppNav() {
+fun AppNav(onLogout: () -> Unit = {}) {
     val navController = rememberNavController()
 
     Scaffold(
@@ -103,8 +105,8 @@ fun AppNav() {
                 ProfileScreen(onBack = { navController.popBackStack() })
             }
             composable(Screen.Upload.route) { UploadScreen() }
-            composable(Screen.Activity.route) { Placeholder("Activity") }
-            composable(Screen.Settings.route) { Placeholder("Settings") }
+            composable(Screen.Activity.route) { ActivityScreen() }
+            composable(Screen.Settings.route) { SettingsScreen(onLogout = onLogout) }
         }
     }
 }

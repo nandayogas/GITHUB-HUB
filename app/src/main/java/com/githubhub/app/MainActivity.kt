@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.githubhub.app.data.AppSettings
 import com.githubhub.app.ui.auth.AuthViewModel
 import com.githubhub.app.ui.auth.LoginScreen
 import com.githubhub.app.ui.navigation.AppNav
@@ -20,6 +21,7 @@ import com.githubhub.app.ui.theme.Pink
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppSettings.init(this)
         setContent {
             GitHubHubTheme {
                 val authViewModel: AuthViewModel = viewModel()
@@ -32,7 +34,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         CircularProgressIndicator(color = Pink)
                     }
-                    state.user != null -> AppNav()
+                    state.user != null -> AppNav(onLogout = authViewModel::logout)
                     else -> LoginScreen(
                         state = state,
                         onLogin = authViewModel::startLogin,

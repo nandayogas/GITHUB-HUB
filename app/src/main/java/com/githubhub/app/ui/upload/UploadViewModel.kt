@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Base64
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.githubhub.app.data.AppSettings
 import com.githubhub.app.data.GitHubApiException
 import com.githubhub.app.data.GitHubGitApi
 import com.githubhub.app.data.GitHubRepoApi
@@ -84,6 +85,7 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
     private var uploadJob: Job? = null
 
     init {
+        _state.value = _state.value.copy(commitMessage = AppSettings.commitMessage.value)
         loadRepos()
     }
 
