@@ -4,7 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 
-data class TreeEntry(val path: String, val sha: String)
+/** sha null berarti path itu dihapus dari tree (dengan base_tree). */
+data class TreeEntry(val path: String, val sha: String?)
 
 /**
  * Git Data API: blob -> tree -> commit -> ref.
@@ -65,6 +66,12 @@ object GitHubGitApi {
         return out
     }
 
+    fun getBlobText(owner: String, repo: String, sha: String, token: String): String {
+        val json = GitHubHttp.parseObject(GitHubHttp.get("${repoUrl(owner, repo)}/git/blobs/$sha", token))
+        val raw = json.getString("content")
+        return String(java.util.Base64.getMimeDecoder().decode(raw), Charsets.UTF_8)
+    }
+
     fun createBlob(owner: String, repo: String, token: String, base64Content: String): String {
         val body = JSONObject().put("content", base64Content).put("encoding", "base64")
         return GitHubHttp.parseObject(
@@ -80,7 +87,7 @@ object GitHubGitApi {
                     .put("path", e.path)
                     .put("mode", "100644")
                     .put("type", "blob")
-                    .put("sha", e.sha)
+                    .put("sha", e.sha ?: JSONObject.NULL)
             )
         }
         val body = JSONObject().put("tree", tree)
@@ -88,6 +95,32 @@ object GitHubGitApi {
         return GitHubHttp.parseObject(
             GitHubHttp.postJson("${repoUrl(owner, repo)}/git/trees", token, body.toString())
         ).getString("sha")
+    }
+
+    /**
+     * Menghapus satu folder beserta seluruh isinya dalam SATU commit.
+     * Mengembalikan jumlah file yang dihapus.
+     */
+    fun deleteFolder(
+        owner: String,
+        repo: String,
+        token: String,
+        branch: String,
+        folderPath: String,
+        message: String,
+    ): Int {
+        val parent = getBranchCommitSha(owner, repo, branch, token)
+            ?: throw GitHubApiException("Branch \"$branch\" tidak ditemukan di repository.")
+        val baseTree = getCommitTreeSha(owner, repo, parent, token)
+        val prefix = "$folderPath/"
+        val entries = listTreePaths(owner, repo, baseTree, token).keys
+            .filter { it.startsWith(prefix) }
+            .map { TreeEntry(it, null) }
+        if (entries.isEmpty()) throw GitHubApiException("Folder tidak ditemukan atau sudah kosong.")
+        val tree = createTree(owner, repo, token, baseTree, entries)
+        val commit = createCommit(owner, repo, token, message, tree, parent)
+        updateRef(owner, repo, token, branch, commit, createIfMissing = false)
+        return entries.size
     }
 
     fun createCommit(

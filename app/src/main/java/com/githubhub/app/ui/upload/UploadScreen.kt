@@ -109,6 +109,7 @@ fun UploadScreen(viewModel: UploadViewModel = viewModel()) {
                     totalBytes = targetBytes,
                     skipped = state.skippedCount,
                     oversized = state.oversized.size,
+                    lfsCount = targets.count { it.size > LFS_THRESHOLD_BYTES },
                 )
             }
 
@@ -256,7 +257,7 @@ private fun ZipModeOption(label: String, selected: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun SummaryCard(label: String, fileCount: Int, totalBytes: Long, skipped: Int, oversized: Int) {
+private fun SummaryCard(label: String, fileCount: Int, totalBytes: Long, skipped: Int, oversized: Int, lfsCount: Int) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -272,7 +273,8 @@ private fun SummaryCard(label: String, fileCount: Int, totalBytes: Long, skipped
             Spacer(Modifier.height(8.dp))
             val notes = buildList {
                 if (skipped > 0) add("$skipped item diabaikan (.git, .godot, dll.)")
-                if (oversized > 0) add("$oversized file lebih dari 25 MB tidak bisa diunggah tanpa Git LFS")
+                if (lfsCount > 0) add("$lfsCount file lebih dari 25 MB akan diunggah lewat Git LFS. Akun gratis punya kuota LFS 1 GB.")
+                if (oversized > 0) add("$oversized file lebih dari 2 GB tidak bisa diunggah")
             }
             notes.forEach {
                 Text(it, color = OnSurfaceMuted, style = MaterialTheme.typography.bodySmall)

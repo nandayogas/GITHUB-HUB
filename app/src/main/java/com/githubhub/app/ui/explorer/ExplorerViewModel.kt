@@ -185,10 +185,19 @@ class ExplorerViewModel(
         viewModelScope.launch {
             _state.update { it.copy(busy = true, error = null, message = null) }
             try {
-                withContext(Dispatchers.IO) {
-                    GitHubContentsApi.deleteFile(owner, repo, item.path, branch, token(), item.sha, "Delete ${item.path}")
+                if (item.isDirectory) {
+                    val count = withContext(Dispatchers.IO) {
+                        GitHubGitApi.deleteFolder(owner, repo, token(), branch, item.path, "Delete folder ${item.path}")
+                    }
+                    _state.update {
+                        it.copy(busy = false, pendingDelete = null, message = "Folder dihapus: ${item.name} ($count file)")
+                    }
+                } else {
+                    withContext(Dispatchers.IO) {
+                        GitHubContentsApi.deleteFile(owner, repo, item.path, branch, token(), item.sha, "Delete ${item.path}")
+                    }
+                    _state.update { it.copy(busy = false, pendingDelete = null, message = "Dihapus: ${item.name}") }
                 }
-                _state.update { it.copy(busy = false, pendingDelete = null, message = "Dihapus: ${item.name}") }
                 loadList()
             } catch (e: CancellationException) {
                 throw e

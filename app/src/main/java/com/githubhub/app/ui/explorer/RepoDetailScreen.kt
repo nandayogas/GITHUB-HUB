@@ -289,9 +289,15 @@ fun RepoDetailScreen(owner: String, name: String, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = vm::dismissDelete,
             containerColor = Surface,
-            title = { Text("Hapus file?") },
+            title = { Text(if (item.isDirectory) "Hapus folder?" else "Hapus file?") },
             text = {
-                Text("${item.path} akan dihapus. Perubahan ini dicatat sebagai commit baru.")
+                Text(
+                    if (item.isDirectory) {
+                        "${item.path} dan SEMUA isinya akan dihapus dari branch ini. Perubahan dicatat sebagai satu commit baru."
+                    } else {
+                        "${item.path} akan dihapus. Perubahan ini dicatat sebagai commit baru."
+                    }
+                )
             },
             confirmButton = {
                 Button(
@@ -401,9 +407,9 @@ private fun ItemRow(
                 IconButton(onClick = onDownload) {
                     Icon(Icons.Filled.Download, contentDescription = "Unduh", tint = OnSurfaceMuted)
                 }
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Hapus", tint = MaterialTheme.colorScheme.error)
-                }
+            }
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Filled.Delete, contentDescription = "Hapus", tint = MaterialTheme.colorScheme.error)
             }
         }
     }

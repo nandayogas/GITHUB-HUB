@@ -1,41 +1,44 @@
 package com.githubhub.app.ui.upload
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
-import android.util.Base64
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
 import androidx.lifecycle.viewModelScope
+import androidx.work.BackoffPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.githubhub.app.data.AppSettings
 import com.githubhub.app.data.GitHubApiException
 import com.githubhub.app.data.GitHubGitApi
 import com.githubhub.app.data.GitHubRepoApi
 import com.githubhub.app.data.Repo
 import com.githubhub.app.data.TokenStore
-import com.githubhub.app.data.TreeEntry
 import com.githubhub.app.data.UploadFile
 import com.githubhub.app.data.UploadScanner
 import com.githubhub.app.data.UploadSource
+import com.githubhub.app.data.UploadWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.util.concurrent.ConcurrentHashMap
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 
-/** Batas ukuran per file untuk dikirim lewat API (menjaga pemakaian RAM). Di atas ini perlu Git LFS. */
-const val MAX_API_BYTES = 25L * 1024 * 1024
-const val OVERSIZE_REASON = "Lebih dari 25 MB, perlu Git LFS"
-private const val CONCURRENCY = 3
+/** File di atas ambang ini diunggah lewat Git LFS, supaya tidak memenuhi RAM. */
+const val LFS_THRESHOLD_BYTES = 25L * 1024 * 1024
+/** Batas keras GitHub untuk satu file di Git LFS. */
+const val LFS_MAX_BYTES = 2L * 1024 * 1024 * 1024
+const val OVERSIZE_REASON = "Lebih dari 2 GB, tidak bisa diunggah"
 
 enum class ZipMode { EXTRACT, SINGLE_FILE }
 
@@ -45,6 +48,8 @@ data class FileStatus(val state: FileState, val reason: String? = null)
 
 data class UploadUiState(
     val sourceLabel: String? = null,
+    val sourceUri: String? = null,
+    val sourceKind: String? = null,
     val scanning: Boolean = false,
     val files: List<UploadFile> = emptyList(),
     val skippedCount: Int = 0,
@@ -73,6 +78,10 @@ fun UploadUiState.conflictPaths(): Set<String> =
 fun UploadUiState.targetFiles(): List<UploadFile> =
     files.filter { it.path !in oversized && (allowOverwrite || it.path !in existingPaths) }
 
+/**
+ * Upload dijalankan oleh [UploadWorker] (WorkManager), jadi tetap jalan saat app di-minimize.
+ * ViewModel ini hanya menyiapkan pilihan dan menampilkan progres dari WorkInfo.
+ */
 class UploadViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application
@@ -80,12 +89,24 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
     private val _state = MutableStateFlow(UploadUiState())
     val state: StateFlow<UploadUiState> = _state.asStateFlow()
 
-    /** Blob yang sudah terkirim (path -> sha). Retry hanya mengirim file yang belum berhasil. */
-    private val blobCache = ConcurrentHashMap<String, String>()
-    private var uploadJob: Job? = null
+    private val workLive: LiveData<List<WorkInfo>> =
+        WorkManager.getInstance(app).getWorkInfosForUniqueWorkLiveData(UploadWorker.UNIQUE_NAME)
+    private var latestWork: List<WorkInfo> = emptyList()
+    private var activeWorkId: UUID? = null
+
+    private val workObserver = Observer<List<WorkInfo>> { infos ->
+        latestWork = infos
+        // Setelah app dibuka ulang, ambil pekerjaan yang masih berjalan.
+        if (activeWorkId == null) {
+            activeWorkId = infos.firstOrNull { !it.state.isFinished }?.id
+        }
+        val info = infos.firstOrNull { it.id == activeWorkId } ?: return@Observer
+        handleWork(info)
+    }
 
     init {
         _state.value = _state.value.copy(commitMessage = AppSettings.commitMessage.value)
+        workLive.observeForever(workObserver)
         loadRepos()
     }
 
@@ -121,13 +142,20 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _state.update { it.copy(scanning = true, error = null, message = null) }
             try {
+                val (uri, kind) = when (source) {
+                    is UploadSource.Folder -> source.uri to UploadWorker.KIND_FOLDER
+                    is UploadSource.ZipExtracted -> source.uri to UploadWorker.KIND_ZIP_EXTRACTED
+                    is UploadSource.ZipSingle -> source.uri to UploadWorker.KIND_ZIP_SINGLE
+                }
+                persistAccess(uri)
                 val result = withContext(Dispatchers.IO) { UploadScanner.scan(app, source) }
-                blobCache.clear()
-                val oversized = result.files.filter { it.size > MAX_API_BYTES }.map { it.path }.toSet()
+                val oversized = result.files.filter { it.size > LFS_MAX_BYTES }.map { it.path }.toSet()
                 _state.update {
                     it.copy(
                         scanning = false,
                         sourceLabel = result.label,
+                        sourceUri = uri.toString(),
+                        sourceKind = kind,
                         files = result.files,
                         skippedCount = result.skipped,
                         totalBytes = result.totalBytes,
@@ -142,6 +170,17 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
             } catch (e: Exception) {
                 _state.update { it.copy(scanning = false, error = "Gagal membaca sumber: ${e.message ?: "tidak diketahui"}") }
             }
+        }
+    }
+
+    /** Izin akses dibuat permanen supaya worker bisa membaca sumber walaupun app sudah ditutup. */
+    private fun persistAccess(uri: Uri) {
+        try {
+            app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (e: SecurityException) {
+            // Sumber ini tidak mendukung izin permanen. Upload tetap bisa jalan selama app dibuka.
+        } catch (e: IllegalArgumentException) {
+            // Sama seperti di atas.
         }
     }
 
@@ -229,149 +268,89 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Menjadwalkan upload ke WorkManager. Tombol "Coba lagi" memakai fungsi yang sama. */
     fun upload() {
         val s = _state.value
         if (s.uploading) return
         val repo = s.selectedRepo
         val branch = s.selectedBranch
-        val token = tokenStore.getToken()
-        if (repo == null || branch == null || token == null) {
-            _state.update { it.copy(error = "Pilih repository dan branch terlebih dahulu.") }
+        val uri = s.sourceUri
+        val kind = s.sourceKind
+        if (repo == null || branch == null || uri == null || kind == null || tokenStore.getToken() == null) {
+            _state.update { it.copy(error = "Pilih sumber, repository, dan branch terlebih dahulu.") }
             return
         }
         if (s.commitMessage.isBlank()) {
             _state.update { it.copy(error = "Commit message tidak boleh kosong.") }
             return
         }
-        val targets = s.targetFiles()
-        if (targets.isEmpty()) {
+        if (s.targetFiles().isEmpty()) {
             _state.update { it.copy(error = "Tidak ada file yang bisa diunggah.") }
             return
         }
+        if (latestWork.any { !it.state.isFinished }) {
+            _state.update { it.copy(error = "Upload sebelumnya masih berjalan.") }
+            return
+        }
 
-        val owner = repo.fullName.substringBefore('/')
-        val branchesExist = s.branches.isNotEmpty()
-        uploadJob = viewModelScope.launch {
-            _state.update {
-                it.copy(uploading = true, error = null, message = null, statuses = initialStatuses(s))
+        val request = OneTimeWorkRequestBuilder<UploadWorker>()
+            .setInputData(
+                workDataOf(
+                    UploadWorker.KEY_KIND to kind,
+                    UploadWorker.KEY_URI to uri,
+                    UploadWorker.KEY_OWNER to repo.fullName.substringBefore('/'),
+                    UploadWorker.KEY_REPO to repo.name,
+                    UploadWorker.KEY_BRANCH to branch,
+                    UploadWorker.KEY_MESSAGE to s.commitMessage,
+                    UploadWorker.KEY_OVERWRITE to s.allowOverwrite,
+                )
+            )
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        activeWorkId = request.id
+        WorkManager.getInstance(app)
+            .enqueueUniqueWork(UploadWorker.UNIQUE_NAME, ExistingWorkPolicy.KEEP, request)
+        _state.update {
+            it.copy(uploading = true, error = null, message = "Upload berjalan di background.", statuses = emptyMap())
+        }
+    }
+
+    private fun handleWork(info: WorkInfo) {
+        when (info.state) {
+            WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> _state.update {
+                it.copy(uploading = true, message = "Menunggu giliran upload...")
             }
-            try {
-                val ok = withContext(Dispatchers.IO) {
-                    runPipeline(owner, repo.name, branch, token, s.commitMessage, targets, branchesExist)
-                }
-                if (ok) {
-                    blobCache.clear()
-                    _state.update {
-                        it.copy(uploading = false, message = "Upload berhasil: ${targets.size} file ke ${repo.name} ($branch).")
-                    }
-                    refreshExisting()
-                } else {
-                    _state.update {
-                        it.copy(
-                            uploading = false,
-                            error = "Sebagian file gagal dikirim. Tekan \"Coba lagi yang gagal\" untuk mengirim ulang.",
-                        )
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: GitHubApiException) {
-                _state.update { it.copy(uploading = false, error = e.message) }
-            } catch (e: Exception) {
+            WorkInfo.State.RUNNING -> {
+                val done = info.progress.getInt(UploadWorker.KEY_DONE, 0)
+                val total = info.progress.getInt(UploadWorker.KEY_TOTAL, 0)
                 _state.update {
-                    it.copy(uploading = false, error = "Upload terhenti. Cek koneksi internet, lalu tekan Coba lagi.")
+                    it.copy(
+                        uploading = true,
+                        message = if (total > 0) "Mengirim $done dari $total file..." else "Menyiapkan upload...",
+                    )
                 }
             }
-        }
-    }
-
-    private fun initialStatuses(s: UploadUiState): Map<String, FileStatus> {
-        val conflicts = s.conflictPaths()
-        val map = HashMap<String, FileStatus>()
-        s.files.forEach { f ->
-            map[f.path] = when {
-                f.path in s.oversized -> FileStatus(FileState.FAILED, OVERSIZE_REASON)
-                !s.allowOverwrite && f.path in conflicts -> FileStatus(FileState.SKIPPED, "Dilewati: sudah ada di repository")
-                blobCache.containsKey(f.path) -> FileStatus(FileState.DONE)
-                else -> FileStatus(FileState.PENDING)
+            WorkInfo.State.SUCCEEDED -> {
+                val text = info.outputData.getString(UploadWorker.KEY_RESULT)
+                _state.update { it.copy(uploading = false, error = null, message = text) }
+                refreshExisting()
+            }
+            WorkInfo.State.FAILED -> _state.update {
+                it.copy(
+                    uploading = false,
+                    message = null,
+                    error = info.outputData.getString(UploadWorker.KEY_ERROR)
+                        ?: "Sebagian file gagal dikirim. Tekan \"Coba lagi\" untuk mengirim ulang.",
+                )
+            }
+            WorkInfo.State.CANCELLED -> _state.update {
+                it.copy(uploading = false, message = null, error = "Upload dibatalkan.")
             }
         }
-        return map
-    }
-
-    private suspend fun runPipeline(
-        owner: String,
-        name: String,
-        branch: String,
-        token: String,
-        message: String,
-        targets: List<UploadFile>,
-        branchesExist: Boolean,
-    ): Boolean {
-        val parent = GitHubGitApi.getBranchCommitSha(owner, name, branch, token)
-        if (parent == null && branchesExist) {
-            throw GitHubApiException("Branch \"$branch\" tidak ditemukan di repository.")
-        }
-        val baseTree = parent?.let { GitHubGitApi.getCommitTreeSha(owner, name, it, token) }
-
-        // 1) Kirim setiap file sebagai blob (paralel, dibatasi, dengan retry).
-        val gate = Semaphore(CONCURRENCY)
-        coroutineScope {
-            targets.map { file ->
-                async {
-                    if (blobCache.containsKey(file.path)) return@async
-                    gate.withPermit {
-                        setStatus(file.path, FileStatus(FileState.UPLOADING))
-                        try {
-                            val sha = withRetry {
-                                val bytes = file.open().use { it.readBytes() }
-                                GitHubGitApi.createBlob(owner, name, token, Base64.encodeToString(bytes, Base64.NO_WRAP))
-                            }
-                            blobCache[file.path] = sha
-                            setStatus(file.path, FileStatus(FileState.DONE))
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            setStatus(file.path, FileStatus(FileState.FAILED, e.message ?: "Gagal mengirim"))
-                        }
-                    }
-                }
-            }.awaitAll()
-        }
-
-        // 2) Commit hanya jika semua file berhasil, supaya repository tidak setengah jadi.
-        if (targets.any { blobCache[it.path] == null }) return false
-
-        val entries = targets.map { TreeEntry(it.path, blobCache.getValue(it.path)) }
-        val tree = GitHubGitApi.createTree(owner, name, token, baseTree, entries)
-        val commit = GitHubGitApi.createCommit(owner, name, token, message, tree, parent)
-        GitHubGitApi.updateRef(owner, name, token, branch, commit, createIfMissing = parent == null)
-        return true
-    }
-
-    private fun setStatus(path: String, status: FileStatus) {
-        _state.update { it.copy(statuses = it.statuses + (path to status)) }
-    }
-
-    private suspend fun <T> withRetry(times: Int = 3, block: suspend () -> T): T {
-        var last: Exception? = null
-        repeat(times) { attempt ->
-            try {
-                return block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                last = e
-                // Error klien (selain 429) tidak ada gunanya diulang.
-                if (e is GitHubApiException && e.code in 400..499 && e.code != 429) throw e
-                delay(1000L shl attempt)
-            }
-        }
-        throw last ?: IllegalStateException("Gagal mengirim")
     }
 
     override fun onCleared() {
-        uploadJob?.cancel()
+        workLive.removeObserver(workObserver)
         super.onCleared()
     }
 }

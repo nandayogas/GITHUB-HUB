@@ -22,10 +22,10 @@ oleh GitHub Actions setiap kali ada `git push`.
 | 8 | Commit History, tab Commits dan Branches di detail repository | Selesai |
 | 9 | Hapus repository, edit deskripsi, Public/Private, halaman profil GitHub, tombol Upload di Dashboard | Selesai |
 | 10 | Tab Activity, Settings (pengaturan upload, notifikasi, logout, info aplikasi). Tema terang ditunda ke langkah 12 | Selesai |
-| 11 | Upload di background (WorkManager), hapus folder dengan konfirmasi, dukungan Git LFS | Belum |
+| 11 | Upload di background (WorkManager), hapus folder dengan konfirmasi, dukungan Git LFS | Selesai |
 | 12 | Pemolesan tampilan (termasuk tema terang), tinjauan error, dokumentasi rilis | Belum |
 
-Versi saat ini: `0.11.0` (versionCode 11).
+Versi saat ini: `0.12.0` (versionCode 12).
 
 ---
 
@@ -60,11 +60,11 @@ Folder dan file yang otomatis diabaikan saat upload: `.git`, `.godot`, `.gradle`
 
 ## Batasan yang Diketahui
 
-- **File lebih dari 25 MB** belum bisa diunggah. Batas ini menjaga pemakaian RAM. File besar
-  membutuhkan Git LFS, yang akan dibahas di langkah 11.
-- **Upload belum berjalan di background**. Kalau app ditutup paksa saat upload, prosesnya berhenti.
-  WorkManager akan ditambahkan di langkah 11.
-- **Hapus folder** di explorer belum tersedia (langkah 11).
+- **File di atas 2 GB** tidak bisa diunggah (batas Git LFS GitHub).
+- **File LFS belum bisa diunduh asli dari Explorer.** Explorer masih membaca pointer LFS sebagai teks. Unduhan LFS akan ditambahkan di langkah berikutnya.
+- **Kuota LFS akun gratis** 1 GB penyimpanan dan 1 GB bandwidth per bulan. Upload yang melewati kuota akan gagal dengan pesan kuota habis.
+- **Izin notifikasi** (Android 13 ke atas) harus diberikan lewat pengaturan Android. Tanpa izin ini, upload tetap berjalan tetapi tidak menampilkan notifikasi.
+- **Upload dibatalkan** hanya dengan menutup app dari pengaturan Android. Tombol batal belum tersedia.
 - **Repository lebih dari sekitar 100 ribu file** tidak bisa dibaca penuh oleh GitHub API. Upload
   dibatalkan dengan pesan, supaya tidak ada file yang tertimpa tanpa sepengetahuan pengguna.
 - **Tombol logout** masih sementara. Untuk keluar, hapus data app lewat Pengaturan Android. Tombol
