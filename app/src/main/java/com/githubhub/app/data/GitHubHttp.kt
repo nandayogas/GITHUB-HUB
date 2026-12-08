@@ -23,6 +23,10 @@ internal object GitHubHttp {
     fun postJson(url: String, token: String, json: String): String =
         send(url, "POST", token, json, "application/vnd.github+json", "application/json")
 
+    /** Mengirim JSON dengan method apa pun (PATCH, PUT, dll.). */
+    fun requestJson(method: String, url: String, token: String, json: String): String =
+        send(url, method, token, json, "application/vnd.github+json", "application/json")
+
     fun parseObject(text: String): JSONObject =
         try {
             JSONObject(text)

@@ -25,6 +25,7 @@ import androidx.navigation.compose.rememberNavController
 import com.githubhub.app.R
 import com.githubhub.app.ui.home.HomeScreen
 import com.githubhub.app.ui.repos.ReposScreen
+import com.githubhub.app.ui.upload.UploadScreen
 import com.githubhub.app.ui.theme.Pink
 import com.githubhub.app.ui.theme.Surface
 
@@ -82,7 +83,7 @@ fun AppNav() {
         ) {
             composable(Screen.Home.route) { HomeScreen() }
             composable(Screen.Repositories.route) { ReposScreen() }
-            composable(Screen.Upload.route) { Placeholder("Upload") }
+            composable(Screen.Upload.route) { UploadScreen() }
             composable(Screen.Activity.route) { Placeholder("Activity") }
             composable(Screen.Settings.route) { Placeholder("Settings") }
         }
