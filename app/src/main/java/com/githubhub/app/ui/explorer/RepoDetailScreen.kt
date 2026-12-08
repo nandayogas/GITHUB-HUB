@@ -67,6 +67,12 @@ import com.githubhub.app.ui.theme.Pink
 import com.githubhub.app.ui.theme.Surface
 import com.githubhub.app.data.ContentItem
 import com.githubhub.app.ui.upload.PickerField
+import com.githubhub.app.ui.history.BranchesTab
+import com.githubhub.app.ui.history.CommitDetailPanel
+import com.githubhub.app.ui.history.CommitsTab
+import com.githubhub.app.ui.history.CommitsViewModel
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import com.githubhub.app.ui.repos.VisibilityBadge
 
 private val SuccessGreen = Color(0xFF3FB950)
@@ -80,6 +86,15 @@ fun RepoDetailScreen(owner: String, name: String, onBack: () -> Unit) {
     val vm: ExplorerViewModel = viewModel(key = "explorer/$owner/$name", factory = factory)
     val state by vm.state.collectAsState()
     var editingPath by remember { mutableStateOf<String?>(null) }
+    var tab by remember { mutableStateOf(0) }
+    val commitsFactory = remember(owner, name) {
+        viewModelFactory { initializer { CommitsViewModel(app, owner, name) } }
+    }
+    val commitsVm: CommitsViewModel = viewModel(key = "commits/$owner/$name", factory = commitsFactory)
+    val commitsState by commitsVm.state.collectAsState()
+    LaunchedEffect(state.branch) {
+        state.branch?.let { commitsVm.setBranch(it) }
+    }
 
     val downloadLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -101,6 +116,16 @@ fun RepoDetailScreen(owner: String, name: String, onBack: () -> Unit) {
                 editingPath = null
                 vm.refresh()
             },
+        )
+        return
+    }
+
+    if (commitsState.showDetail) {
+        CommitDetailPanel(
+            detail = commitsState.detail,
+            loading = commitsState.detailLoading,
+            error = commitsState.detailError,
+            onBack = commitsVm::closeCommit,
         )
         return
     }
@@ -143,6 +168,22 @@ fun RepoDetailScreen(owner: String, name: String, onBack: () -> Unit) {
             }
         }
 
+        TabRow(
+            selectedTabIndex = tab,
+            containerColor = Surface,
+            contentColor = Pink,
+        ) {
+            listOf("Files", "Commits", "Branches").forEachIndexed { index, title ->
+                Tab(
+                    selected = tab == index,
+                    onClick = { tab = index },
+                    text = { Text(title) },
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        if (tab == 0) {
         if (state.branches.isNotEmpty() && branch != null) {
             PickerField(
                 label = "Branch",
@@ -213,6 +254,25 @@ fun RepoDetailScreen(owner: String, name: String, onBack: () -> Unit) {
                     onDelete = { vm.requestDelete(item) },
                 )
             }
+        }
+        } else if (tab == 1) {
+            CommitsTab(
+                state = commitsState,
+                onRefresh = commitsVm::refresh,
+                onLoadMore = commitsVm::loadMore,
+                onOpen = commitsVm::openCommit,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            BranchesTab(
+                branches = state.branches,
+                active = branch,
+                onSelect = { b ->
+                    vm.selectBranch(b)
+                    tab = 0
+                },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 
