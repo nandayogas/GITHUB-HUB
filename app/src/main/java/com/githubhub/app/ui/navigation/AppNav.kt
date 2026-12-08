@@ -25,6 +25,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.githubhub.app.ui.repos.ReposScreen
 import com.githubhub.app.ui.theme.Pink
 import com.githubhub.app.ui.theme.Surface
 
@@ -75,7 +76,7 @@ fun AppNav() {
             modifier = Modifier.padding(padding)
         ) {
             composable(Screen.Home.route) { Placeholder("Home") }
-            composable(Screen.Repositories.route) { Placeholder("Repositories") }
+            composable(Screen.Repositories.route) { ReposScreen() }
             composable(Screen.Upload.route) { Placeholder("Upload") }
             composable(Screen.Activity.route) { Placeholder("Activity") }
             composable(Screen.Settings.route) { Placeholder("Settings") }

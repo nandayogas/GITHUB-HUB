@@ -1,11 +1,6 @@
 package com.githubhub.app.data
 
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
-
-class GitHubApiException(message: String, val code: Int = -1) : Exception(message)
 
 data class DeviceCodeResponse(
     val deviceCode: String,
@@ -29,7 +24,7 @@ data class GitHubUser(
     val htmlUrl: String?,
 )
 
-/** Pemanggilan HTTP harus dipanggil dari thread IO (lihat AuthViewModel). */
+/** Harus dipanggil dari thread IO (lihat AuthViewModel). */
 object GitHubAuthApi {
 
     private const val DEVICE_CODE_URL = "https://github.com/login/device/code"
@@ -38,11 +33,11 @@ object GitHubAuthApi {
     private const val GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
 
     fun requestDeviceCode(): DeviceCodeResponse {
-        val json = request(
-            url = DEVICE_CODE_URL,
-            method = "POST",
-            body = formEncode("client_id" to GitHubConfig.CLIENT_ID, "scope" to GitHubConfig.SCOPE),
-            accept = "application/json",
+        val json = GitHubHttp.parseObject(
+            GitHubHttp.postForm(
+                DEVICE_CODE_URL,
+                formEncode("client_id" to GitHubConfig.CLIENT_ID, "scope" to GitHubConfig.SCOPE),
+            )
         )
         if (json.has("error")) {
             throw GitHubApiException(json.optString("error_description", "Gagal meminta kode login"))
@@ -57,15 +52,15 @@ object GitHubAuthApi {
     }
 
     fun pollForToken(deviceCode: String): PollResult {
-        val json = request(
-            url = ACCESS_TOKEN_URL,
-            method = "POST",
-            body = formEncode(
-                "client_id" to GitHubConfig.CLIENT_ID,
-                "device_code" to deviceCode,
-                "grant_type" to GRANT_TYPE,
-            ),
-            accept = "application/json",
+        val json = GitHubHttp.parseObject(
+            GitHubHttp.postForm(
+                ACCESS_TOKEN_URL,
+                formEncode(
+                    "client_id" to GitHubConfig.CLIENT_ID,
+                    "device_code" to deviceCode,
+                    "grant_type" to GRANT_TYPE,
+                ),
+            )
         )
         if (json.has("access_token")) {
             return PollResult.Success(json.getString("access_token"))
@@ -80,7 +75,7 @@ object GitHubAuthApi {
     }
 
     fun fetchUser(token: String): GitHubUser {
-        val json = request(url = USER_URL, method = "GET", token = token)
+        val json = GitHubHttp.parseObject(GitHubHttp.get(USER_URL, token))
         return GitHubUser(
             login = json.getString("login"),
             name = json.optString("name").takeIf { it.isNotBlank() },
@@ -93,45 +88,4 @@ object GitHubAuthApi {
         pairs.joinToString("&") { (k, v) ->
             "${URLEncoder.encode(k, "UTF-8")}=${URLEncoder.encode(v, "UTF-8")}"
         }
-
-    private fun request(
-        url: String,
-        method: String,
-        token: String? = null,
-        body: String? = null,
-        accept: String = "application/vnd.github+json",
-    ): JSONObject {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = 15_000
-            readTimeout = 15_000
-            setRequestProperty("Accept", accept)
-            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-            setRequestProperty("User-Agent", "GitHubHub-Android")
-            if (token != null) setRequestProperty("Authorization", "Bearer $token")
-            if (body != null) {
-                doOutput = true
-                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-                outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            }
-        }
-        try {
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code == 401) {
-                throw GitHubApiException("Sesi login tidak valid. Silakan login ulang.", code)
-            }
-            if (code !in 200..299) {
-                throw GitHubApiException("Permintaan gagal (HTTP $code)", code)
-            }
-            return try {
-                JSONObject(text)
-            } catch (e: Exception) {
-                throw GitHubApiException("Respons GitHub tidak valid")
-            }
-        } finally {
-            conn.disconnect()
-        }
-    }
 }
