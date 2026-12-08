@@ -1,0 +1,94 @@
+package com.githubhub.app.ui.navigation
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.githubhub.app.ui.theme.Pink
+import com.githubhub.app.ui.theme.Surface
+
+enum class Screen(val route: String, val label: String, val icon: ImageVector) {
+    Home("home", "Home", Icons.Filled.Home),
+    Repositories("repositories", "Repos", Icons.Filled.Folder),
+    Upload("upload", "Upload", Icons.Filled.CloudUpload),
+    Activity("activity", "Activity", Icons.Filled.History),
+    Settings("settings", "Settings", Icons.Filled.Settings),
+}
+
+@Composable
+fun AppNav() {
+    val navController = rememberNavController()
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar(containerColor = Surface) {
+                val backStack by navController.currentBackStackEntryAsState()
+                val currentDestination = backStack?.destination
+
+                Screen.entries.forEach { screen ->
+                    val selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = {
+                            navController.navigate(screen.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(screen.icon, contentDescription = screen.label) },
+                        label = { Text(screen.label) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Pink,
+                            selectedTextColor = Pink,
+                            indicatorColor = Pink.copy(alpha = 0.15f),
+                        ),
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = Screen.Home.route,
+            modifier = Modifier.padding(padding)
+        ) {
+            composable(Screen.Home.route) { Placeholder("Home") }
+            composable(Screen.Repositories.route) { Placeholder("Repositories") }
+            composable(Screen.Upload.route) { Placeholder("Upload") }
+            composable(Screen.Activity.route) { Placeholder("Activity") }
+            composable(Screen.Settings.route) { Placeholder("Settings") }
+        }
+    }
+}
+
+@Composable
+private fun Placeholder(title: String) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(title)
+    }
+}
