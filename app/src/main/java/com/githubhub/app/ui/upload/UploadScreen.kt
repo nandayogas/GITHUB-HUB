@@ -55,6 +55,7 @@ import com.githubhub.app.ui.theme.Pink
 import com.githubhub.app.ui.theme.Surface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.Icons
