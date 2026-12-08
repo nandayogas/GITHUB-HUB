@@ -110,8 +110,11 @@ internal object GitHubHttp {
         val json = try { JSONObject(text) } catch (e: Exception) { return "Permintaan gagal (HTTP $code)" }
         val detail = json.optJSONArray("errors")?.optJSONObject(0)?.optString("message")
         val message = json.optString("message")
+        // Endpoint OAuth (Device Flow) memakai error_description, bukan message.
+        val oauth = json.optString("error_description")
         return detail?.takeIf { it.isNotBlank() }
             ?: message.takeIf { it.isNotBlank() }
+            ?: oauth.takeIf { it.isNotBlank() }
             ?: "Permintaan gagal (HTTP $code)"
     }
 }
