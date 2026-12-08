@@ -9,6 +9,8 @@ import com.githubhub.app.data.GitHubApiException
 import com.githubhub.app.data.GitHubContentsApi
 import com.githubhub.app.data.GitHubGitApi
 import com.githubhub.app.data.GitHubRepoApi
+import com.githubhub.app.data.Repo
+import com.githubhub.app.data.RepoChanges
 import com.githubhub.app.data.TokenStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +23,12 @@ import kotlinx.coroutines.withContext
 
 enum class NewKind { FILE, FOLDER }
 
+enum class RepoDialog { DESCRIPTION, VISIBILITY, DELETE }
+
 data class ExplorerUiState(
+    val info: Repo? = null,
+    val dialog: RepoDialog? = null,
+    val deleted: Boolean = false,
     val branch: String? = null,
     val branches: List<String> = emptyList(),
     val path: String = "",
@@ -78,7 +85,7 @@ class ExplorerViewModel(
                 } else {
                     branches.first()
                 }
-                _state.update { it.copy(branch = branch, branches = branches) }
+                _state.update { it.copy(info = info, branch = branch, branches = branches) }
                 loadList()
             } catch (e: CancellationException) {
                 throw e
@@ -215,6 +222,65 @@ class ExplorerViewModel(
                 throw e
             } catch (e: Exception) {
                 failWith(e, "Gagal mengunduh. Cek koneksi internet.")
+            }
+        }
+    }
+
+    fun openDialog(dialog: RepoDialog?) = _state.update { it.copy(dialog = dialog, error = null) }
+
+    fun saveDescription(text: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = null, message = null) }
+            try {
+                val updated = withContext(Dispatchers.IO) {
+                    GitHubRepoApi.updateRepo(owner, repo, token(), text.trim(), null)
+                }
+                _state.update { it.copy(busy = false, dialog = null, info = updated, message = "Deskripsi diperbarui.") }
+                RepoChanges.bump()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failWith(e, "Gagal menyimpan deskripsi.")
+            }
+        }
+    }
+
+    fun setPrivate(isPrivate: Boolean) {
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = null, message = null) }
+            try {
+                val updated = withContext(Dispatchers.IO) {
+                    GitHubRepoApi.updateRepo(owner, repo, token(), null, isPrivate)
+                }
+                val label = if (isPrivate) "Private" else "Public"
+                _state.update { it.copy(busy = false, dialog = null, info = updated, message = "Repository sekarang $label.") }
+                RepoChanges.bump()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failWith(e, "Gagal mengubah visibilitas.")
+            }
+        }
+    }
+
+    fun deleteRepo() {
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true, error = null, message = null) }
+            try {
+                withContext(Dispatchers.IO) { GitHubRepoApi.deleteRepo(owner, repo, token()) }
+                _state.update { it.copy(busy = false, dialog = null, deleted = true) }
+                RepoChanges.bump()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: GitHubApiException) {
+                val msg = if (e.code == 403) {
+                    "Izin hapus belum tersedia di login ini. Hapus data app, lalu login ulang."
+                } else {
+                    e.message ?: "Gagal menghapus repository."
+                }
+                _state.update { it.copy(busy = false, error = msg) }
+            } catch (e: Exception) {
+                failWith(e, "Gagal menghapus repository. Cek koneksi internet.")
             }
         }
     }

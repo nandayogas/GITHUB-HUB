@@ -26,6 +26,9 @@ data class GitHubUser(
     val publicRepos: Int = 0,
     val followers: Int = 0,
     val following: Int = 0,
+    val company: String? = null,
+    val location: String? = null,
+    val blog: String? = null,
 )
 
 /** Harus dipanggil dari thread IO (lihat AuthViewModel). */
@@ -89,6 +92,9 @@ object GitHubAuthApi {
             publicRepos = json.optInt("public_repos", 0),
             followers = json.optInt("followers", 0),
             following = json.optInt("following", 0),
+            company = json.stringOrNull("company"),
+            location = json.stringOrNull("location"),
+            blog = json.stringOrNull("blog"),
         )
     }
 

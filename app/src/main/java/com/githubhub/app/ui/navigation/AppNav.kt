@@ -25,6 +25,7 @@ import androidx.navigation.compose.rememberNavController
 import com.githubhub.app.R
 import com.githubhub.app.ui.home.HomeScreen
 import com.githubhub.app.ui.explorer.RepoDetailScreen
+import com.githubhub.app.ui.profile.ProfileScreen
 import com.githubhub.app.ui.repos.ReposScreen
 import com.githubhub.app.ui.upload.UploadScreen
 import com.githubhub.app.ui.theme.Pink
@@ -82,7 +83,12 @@ fun AppNav() {
             startDestination = Screen.Home.route,
             modifier = Modifier.padding(padding)
         ) {
-            composable(Screen.Home.route) { HomeScreen() }
+            composable(Screen.Home.route) {
+                HomeScreen(
+                    onOpenUpload = { navController.navigate(Screen.Upload.route) { launchSingleTop = true } },
+                    onOpenProfile = { navController.navigate("profile") },
+                )
+            }
             composable(Screen.Repositories.route) {
                 ReposScreen(onOpenRepo = { repo -> navController.navigate("repo/${repo.fullName}") })
             }
@@ -92,6 +98,9 @@ fun AppNav() {
                     name = entry.arguments?.getString("name").orEmpty(),
                     onBack = { navController.popBackStack() },
                 )
+            }
+            composable("profile") {
+                ProfileScreen(onBack = { navController.popBackStack() })
             }
             composable(Screen.Upload.route) { UploadScreen() }
             composable(Screen.Activity.route) { Placeholder("Activity") }

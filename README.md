@@ -20,12 +20,12 @@ oleh GitHub Actions setiap kali ada `git push`.
 | 6 | Upload Project: folder atau ZIP ke repository lewat Git Data API, satu commit, retry per file | Selesai |
 | 7 | Repository Explorer: buka folder, buat file/folder, edit teks, hapus dengan konfirmasi, unduh | Selesai |
 | 8 | Commit History, tab Commits dan Branches di detail repository | Belum |
-| 9 | Hapus repository, edit deskripsi, Public/Private, halaman profil GitHub, tombol Upload di Dashboard | Belum |
+| 9 | Hapus repository, edit deskripsi, Public/Private, halaman profil GitHub, tombol Upload di Dashboard | Selesai |
 | 10 | Tab Activity, Settings (tema, notifikasi, pengaturan upload, logout, info aplikasi) | Belum |
 | 11 | Upload di background (WorkManager), hapus folder dengan konfirmasi, dukungan Git LFS | Belum |
 | 12 | Pemolesan tampilan, tinjauan error, dokumentasi rilis | Belum |
 
-Versi saat ini: `0.7.0` (versionCode 7).
+Versi saat ini: `0.9.0` (versionCode 9).
 
 ---
 
@@ -33,11 +33,13 @@ Versi saat ini: `0.7.0` (versionCode 7).
 
 - **Login GitHub (Device Flow)**: app menampilkan kode, pengguna memasukkannya di
   `github.com/login/device`. Tidak ada client secret di dalam app. Scope yang diminta:
-  `repo` dan `read:user`.
+  `repo`, `read:user`, dan `delete_repo` (untuk menghapus repository).
 - **Token tersimpan terenkripsi** memakai `EncryptedSharedPreferences` (kunci dari Android Keystore).
   Token tidak pernah ditulis ke log. Token yang tidak valid (401) otomatis dihapus.
 - **Repository**: daftar semua repo yang bisa diakses akun, dengan badge Public/Private,
   branch default, bintang, dan tanggal update. Bisa dibuat lewat dialog New Repository.
+- **Repository**: di detail repo, menu titik tiga berisi Edit deskripsi, Ubah Public/Private, dan Hapus repository (dengan konfirmasi mengetik nama repo).
+- **Profil**: halaman profil GitHub lengkap (repo publik, followers, following, perusahaan, lokasi, website), dibuka dari Dashboard.
 - **Dashboard**: avatar, nama, username, bio, jumlah repository, jumlah commit yang kamu tulis,
   followers, following, repo terbaru, dan aktivitas terbaru.
 - **Upload Project**: pilih folder (dengan subfolder) atau ZIP. ZIP bisa diekstrak lalu diunggah
@@ -147,7 +149,7 @@ APK ke orang lain, buat GitHub Release (lihat bagian berikut).
 Setelah langkah 12, release akan dibuat otomatis dari tag versi. Sampai saat itu, buat manual:
 
 1. Buka repo, lalu **Releases** → **Draft a new release**.
-2. Isi tag, misalnya `v0.7.0`.
+2. Isi tag, misalnya `v0.9.0`.
 3. Unggah file `app-debug.apk` yang sudah diunduh dari Actions.
 4. Publish. Link Release bisa dibagikan ke pengguna.
 
@@ -166,6 +168,8 @@ Semua pengguna memakai OAuth App yang sama, dan masing-masing login dengan akun 
 
 - Token disimpan di `EncryptedSharedPreferences`, dan kuncinya dikelola Android Keystore.
 - Token tidak pernah ditulis ke log.
-- Scope OAuth dibatasi ke `repo` dan `read:user`.
+- Scope OAuth dibatasi ke `repo`, `read:user`, dan `delete_repo`.
+- Menghapus repository hanya bisa dilakukan setelah konfirmasi dengan mengetik nama repository.
+- Token dari login lama tidak punya izin `delete_repo`. Jika menghapus repository gagal dengan pesan izin, hapus data app lalu login ulang.
 - Tidak ada Personal Access Token atau client secret di dalam kode.
 - Tindakan yang merusak (hapus file, timpa file) meminta konfirmasi.

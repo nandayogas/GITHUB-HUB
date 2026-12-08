@@ -51,6 +51,23 @@ object GitHubRepoApi {
     fun getRepo(owner: String, repo: String, token: String): Repo =
         parseRepo(GitHubHttp.parseObject(GitHubHttp.get("https://api.github.com/repos/$owner/$repo", token)))
 
+    /** Ubah deskripsi dan/atau visibilitas. Parameter null berarti tidak diubah. */
+    fun updateRepo(owner: String, repo: String, token: String, description: String?, isPrivate: Boolean?): Repo {
+        val body = JSONObject()
+        if (description != null) body.put("description", description)
+        if (isPrivate != null) body.put("private", isPrivate)
+        return parseRepo(
+            GitHubHttp.parseObject(
+                GitHubHttp.requestJson("PATCH", "https://api.github.com/repos/$owner/$repo", token, body.toString())
+            )
+        )
+    }
+
+    /** Menghapus repository permanen. Butuh scope delete_repo. */
+    fun deleteRepo(owner: String, repo: String, token: String) {
+        GitHubHttp.delete("https://api.github.com/repos/$owner/$repo", token)
+    }
+
     internal fun parseRepo(o: JSONObject) = Repo(
         name = o.getString("name"),
         fullName = o.getString("full_name"),

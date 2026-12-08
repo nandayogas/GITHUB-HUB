@@ -54,7 +54,11 @@ import java.time.Duration
 import java.time.Instant
 
 @Composable
-fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
+fun HomeScreen(
+    onOpenUpload: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
+    viewModel: HomeViewModel = viewModel(),
+) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
 
@@ -86,7 +90,8 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
                     user = user,
                     repoCount = state.repos.size,
                     commitCount = state.commitCount,
-                    onOpenProfile = {
+                    onOpenProfile = onOpenProfile,
+                    onOpenBrowser = {
                         user.htmlUrl?.let { url ->
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                         }
@@ -111,6 +116,18 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
                 colors = ButtonDefaults.buttonColors(containerColor = Pink, contentColor = Color.Black),
             ) {
                 Text("+ New Repository", fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        item {
+            OutlinedButton(
+                onClick = onOpenUpload,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                Text("Upload Project", fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -152,6 +169,7 @@ private fun ProfileCard(
     user: GitHubUser,
     repoCount: Int,
     commitCount: Int?,
+    onOpenBrowser: () -> Unit,
     onOpenProfile: () -> Unit,
 ) {
     Card(
@@ -192,8 +210,15 @@ private fun ProfileCard(
             }
             if (user.htmlUrl != null) {
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(
+                Button(
                     onClick = onOpenProfile,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Pink, contentColor = Color.Black),
+                ) { Text("Profil lengkap") }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onOpenBrowser,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                 ) { Text("Buka profil GitHub") }

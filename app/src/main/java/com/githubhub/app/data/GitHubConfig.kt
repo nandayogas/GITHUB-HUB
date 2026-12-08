@@ -5,6 +5,6 @@ object GitHubConfig {
     // JANGAN menaruh client secret di file ini.
     const val CLIENT_ID = "Ov23lidQrpNg72lkauJ7"
 
-    // Scope minimal: repo untuk membaca/menulis repository, read:user untuk profil.
-    const val SCOPE = "repo read:user"
+    // Scope: repo (baca/tulis repository), read:user (profil), delete_repo (hapus repository).
+    const val SCOPE = "repo read:user delete_repo"
 }

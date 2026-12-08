@@ -6,12 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.githubhub.app.data.GitHubApiException
 import com.githubhub.app.data.GitHubRepoApi
 import com.githubhub.app.data.Repo
+import com.githubhub.app.data.RepoChanges
 import com.githubhub.app.data.TokenStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,6 +32,9 @@ class ReposViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refresh()
+        viewModelScope.launch {
+            RepoChanges.version.drop(1).collect { refresh() }
+        }
     }
 
     fun refresh() {

@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,11 +21,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -38,6 +45,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +67,7 @@ import com.githubhub.app.ui.theme.Pink
 import com.githubhub.app.ui.theme.Surface
 import com.githubhub.app.data.ContentItem
 import com.githubhub.app.ui.upload.PickerField
+import com.githubhub.app.ui.repos.VisibilityBadge
 
 private val SuccessGreen = Color(0xFF3FB950)
 
@@ -75,6 +84,10 @@ fun RepoDetailScreen(owner: String, name: String, onBack: () -> Unit) {
     val downloadLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri -> vm.saveDownload(uri) }
+
+    LaunchedEffect(state.deleted) {
+        if (state.deleted) onBack()
+    }
 
     val branch = state.branch
     val openPath = editingPath
@@ -107,6 +120,26 @@ fun RepoDetailScreen(owner: String, name: String, onBack: () -> Unit) {
             }
             IconButton(onClick = vm::refresh, enabled = !state.loading && !state.busy) {
                 Icon(Icons.Filled.Refresh, contentDescription = "Refresh", tint = Pink)
+            }
+            RepoMenu(
+                isPrivate = state.info?.isPrivate,
+                enabled = state.info != null && !state.busy,
+                onEditDescription = { vm.openDialog(RepoDialog.DESCRIPTION) },
+                onToggleVisibility = { vm.openDialog(RepoDialog.VISIBILITY) },
+                onDelete = { vm.openDialog(RepoDialog.DELETE) },
+            )
+        }
+
+        state.info?.let { info ->
+            Spacer(Modifier.height(8.dp))
+            VisibilityBadge(isPrivate = info.isPrivate)
+            info.description?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OnSurfaceMuted,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
             }
         }
 
@@ -210,6 +243,32 @@ fun RepoDetailScreen(owner: String, name: String, onBack: () -> Unit) {
                 TextButton(onClick = vm::dismissDelete) { Text("Batal") }
             },
         )
+    }
+
+    state.dialog?.let { dialog ->
+        when (dialog) {
+            RepoDialog.DESCRIPTION -> DescriptionDialog(
+                initial = state.info?.description.orEmpty(),
+                busy = state.busy,
+                error = state.error,
+                onDismiss = { vm.openDialog(null) },
+                onSave = vm::saveDescription,
+            )
+            RepoDialog.VISIBILITY -> VisibilityDialog(
+                isPrivate = state.info?.isPrivate ?: false,
+                busy = state.busy,
+                error = state.error,
+                onDismiss = { vm.openDialog(null) },
+                onConfirm = { vm.setPrivate(!(state.info?.isPrivate ?: false)) },
+            )
+            RepoDialog.DELETE -> DeleteRepoDialog(
+                repoName = name,
+                busy = state.busy,
+                error = state.error,
+                onDismiss = { vm.openDialog(null) },
+                onConfirm = vm::deleteRepo,
+            )
+        }
     }
 }
 
@@ -334,4 +393,197 @@ private fun formatSize(bytes: Long): String = when {
     bytes < 1024L * 1024 -> "%.1f KB".format(bytes / 1024.0)
     bytes < 1024L * 1024 * 1024 -> "%.1f MB".format(bytes / (1024.0 * 1024))
     else -> "%.2f GB".format(bytes / (1024.0 * 1024 * 1024))
+}
+
+@Composable
+private fun RepoMenu(
+    isPrivate: Boolean?,
+    enabled: Boolean,
+    onEditDescription: () -> Unit,
+    onToggleVisibility: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, enabled = enabled) {
+            Icon(Icons.Filled.MoreVert, contentDescription = "Menu repository", tint = OnSurface)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Edit deskripsi") },
+                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onEditDescription()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(if (isPrivate == true) "Jadikan Public" else "Jadikan Private") },
+                leadingIcon = {
+                    Icon(
+                        if (isPrivate == true) Icons.Filled.Public else Icons.Filled.Lock,
+                        contentDescription = null,
+                    )
+                },
+                onClick = {
+                    open = false
+                    onToggleVisibility()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Hapus repository", color = MaterialTheme.colorScheme.error) },
+                leadingIcon = {
+                    Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                },
+                onClick = {
+                    open = false
+                    onDelete()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DescriptionDialog(
+    initial: String,
+    busy: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        containerColor = Surface,
+        title = { Text("Edit deskripsi") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Deskripsi") },
+                    maxLines = 4,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                }
+                if (busy) {
+                    CircularProgressIndicator(color = Pink, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(text) },
+                enabled = !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = Pink, contentColor = Color.Black),
+            ) { Text("Simpan") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text("Batal") }
+        },
+    )
+}
+
+@Composable
+private fun VisibilityDialog(
+    isPrivate: Boolean,
+    busy: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val target = if (isPrivate) "Public" else "Private"
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        containerColor = Surface,
+        title = { Text("Ubah ke $target?") },
+        text = {
+            Column {
+                Text(
+                    if (isPrivate) {
+                        "Repository akan bisa dilihat semua orang di internet."
+                    } else {
+                        "Repository hanya bisa dilihat oleh kamu dan kolaborator yang diundang."
+                    },
+                    color = OnSurface,
+                )
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                }
+                if (busy) {
+                    CircularProgressIndicator(color = Pink, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                enabled = !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = Pink, contentColor = Color.Black),
+            ) { Text("Ubah ke $target") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text("Batal") }
+        },
+    )
+}
+
+@Composable
+private fun DeleteRepoDialog(
+    repoName: String,
+    busy: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    var typed by remember { mutableStateOf("") }
+    val confirmed = typed == repoName
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        containerColor = Surface,
+        title = { Text("Hapus repository?") },
+        text = {
+            Column {
+                Text(
+                    "Repository \"$repoName\" beserta SEMUA isinya (file, branch, riwayat commit) " +
+                        "akan dihapus permanen dan tidak bisa dikembalikan.",
+                    color = OnSurface,
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Ketik nama repository untuk konfirmasi:",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = OnSurfaceMuted,
+                )
+                OutlinedTextField(
+                    value = typed,
+                    onValueChange = { typed = it },
+                    placeholder = { Text(repoName) },
+                    singleLine = true,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                }
+                if (busy) {
+                    CircularProgressIndicator(color = Pink, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                enabled = confirmed && !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            ) { Text("Hapus permanen") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text("Batal") }
+        },
+    )
 }

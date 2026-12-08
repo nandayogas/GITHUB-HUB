@@ -17,6 +17,9 @@ internal object GitHubHttp {
     fun get(url: String, token: String?): String =
         send(url, "GET", token, null, "application/vnd.github+json")
 
+    fun delete(url: String, token: String): String =
+        send(url, "DELETE", token, null, "application/vnd.github+json")
+
     fun postForm(url: String, form: String): String =
         send(url, "POST", null, form, "application/json", "application/x-www-form-urlencoded")
 
