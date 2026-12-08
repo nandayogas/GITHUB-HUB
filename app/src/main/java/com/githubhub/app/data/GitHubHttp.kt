@@ -27,6 +27,30 @@ internal object GitHubHttp {
     fun requestJson(method: String, url: String, token: String, json: String): String =
         send(url, method, token, json, "application/vnd.github+json", "application/json")
 
+    /** Mengunduh isi file mentah (raw). Dipakai untuk file biner dan file besar. */
+    fun getBytes(url: String, token: String): ByteArray {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15_000
+            readTimeout = 60_000
+            setRequestProperty("Accept", "application/vnd.github.raw")
+            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            setRequestProperty("User-Agent", "GitHubHub-Android")
+            setRequestProperty("Authorization", "Bearer $token")
+        }
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                val text = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code == 401) throw GitHubApiException("Sesi login tidak valid. Silakan login ulang.", code)
+                throw GitHubApiException(errorMessage(text, code), code)
+            }
+            return conn.inputStream.use { it.readBytes() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     fun parseObject(text: String): JSONObject =
         try {
             JSONObject(text)

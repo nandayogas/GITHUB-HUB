@@ -47,6 +47,10 @@ object GitHubRepoApi {
         return parseRepo(json)
     }
 
+    /** Detail satu repository (termasuk default branch). */
+    fun getRepo(owner: String, repo: String, token: String): Repo =
+        parseRepo(GitHubHttp.parseObject(GitHubHttp.get("https://api.github.com/repos/$owner/$repo", token)))
+
     internal fun parseRepo(o: JSONObject) = Repo(
         name = o.getString("name"),
         fullName = o.getString("full_name"),

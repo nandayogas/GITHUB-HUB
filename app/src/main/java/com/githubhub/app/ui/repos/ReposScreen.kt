@@ -42,7 +42,7 @@ import com.githubhub.app.ui.theme.Pink
 import com.githubhub.app.ui.theme.Surface
 
 @Composable
-fun ReposScreen(viewModel: ReposViewModel = viewModel()) {
+fun ReposScreen(onOpenRepo: (Repo) -> Unit = {}, viewModel: ReposViewModel = viewModel()) {
     val state by viewModel.state.collectAsState()
 
     Column(
@@ -101,15 +101,16 @@ fun ReposScreen(viewModel: ReposViewModel = viewModel()) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(state.repos, key = { it.fullName }) { repo ->
-                RepoCard(repo)
+                RepoCard(repo) { onOpenRepo(repo) }
             }
         }
     }
 }
 
 @Composable
-private fun RepoCard(repo: Repo) {
+private fun RepoCard(repo: Repo, onClick: () -> Unit) {
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Surface),

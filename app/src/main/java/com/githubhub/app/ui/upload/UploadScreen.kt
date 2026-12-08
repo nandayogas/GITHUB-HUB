@@ -365,7 +365,7 @@ private fun TargetCard(
 }
 
 @Composable
-private fun <T> PickerField(
+internal fun <T> PickerField(
     label: String,
     value: String,
     options: List<T>,
