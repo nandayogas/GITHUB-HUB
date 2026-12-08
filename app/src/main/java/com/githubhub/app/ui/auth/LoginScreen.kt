@@ -2,6 +2,7 @@ package com.githubhub.app.ui.auth
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -21,12 +22,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.githubhub.app.R
 import com.githubhub.app.ui.theme.OnSurface
 import com.githubhub.app.ui.theme.OnSurfaceMuted
 import com.githubhub.app.ui.theme.Pink
@@ -44,6 +49,13 @@ fun LoginScreen(state: AuthUiState, onLogin: () -> Unit, onCancel: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        Image(
+            painter = painterResource(R.drawable.github_hub_splash_logo),
+            contentDescription = "Logo GitHub Hub",
+            modifier = Modifier.size(160.dp),
+            contentScale = ContentScale.Fit,
+        )
+        Spacer(Modifier.height(12.dp))
         Text(
             text = "GitHub Hub",
             style = MaterialTheme.typography.headlineLarge,

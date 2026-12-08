@@ -3,12 +3,7 @@ package com.githubhub.app.ui.navigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -18,23 +13,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.githubhub.app.R
 import com.githubhub.app.ui.repos.ReposScreen
 import com.githubhub.app.ui.theme.Pink
 import com.githubhub.app.ui.theme.Surface
 
-enum class Screen(val route: String, val label: String, val icon: ImageVector) {
-    Home("home", "Home", Icons.Filled.Home),
-    Repositories("repositories", "Repos", Icons.Filled.Folder),
-    Upload("upload", "Upload", Icons.Filled.CloudUpload),
-    Activity("activity", "Activity", Icons.Filled.History),
-    Settings("settings", "Settings", Icons.Filled.Settings),
+enum class Screen(val route: String, val label: String, val iconRes: Int) {
+    Home("home", "Home", R.drawable.ic_home),
+    Repositories("repositories", "Repos", R.drawable.ic_folder),
+    Upload("upload", "Upload", R.drawable.ic_upload),
+    Activity("activity", "Activity", R.drawable.ic_history),
+    Settings("settings", "Settings", R.drawable.ic_settings),
 }
 
 @Composable
@@ -58,7 +55,13 @@ fun AppNav() {
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(screen.icon, contentDescription = screen.label) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(screen.iconRes),
+                                contentDescription = screen.label,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        },
                         label = { Text(screen.label) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Pink,
