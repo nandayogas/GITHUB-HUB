@@ -309,7 +309,7 @@ class UploadViewModel(application: Application) : AndroidViewModel(application) 
             .build()
         activeWorkId = request.id
         WorkManager.getInstance(app)
-            .enqueueUniqueWork(UploadWorker.UNIQUE_NAME, ExistingWorkPolicy.KEEP, request)
+            .enqueueUniqueWork(UploadWorker.UNIQUE_NAME, ExistingWorkPolicy.REPLACE, request)
         _state.update {
             it.copy(uploading = true, error = null, message = "Upload berjalan di background.", statuses = emptyMap())
         }

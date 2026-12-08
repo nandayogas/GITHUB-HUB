@@ -37,7 +37,18 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
     private val tokenStore = TokenStore(context)
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result =
+        try {
+            runUpload()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Error seperti OutOfMemoryError harus berakhir sebagai "gagal", bukan crash.
+            // Kalau tidak, WorkManager menjalankan ulang pekerjaan ini setiap app dibuka.
+            fail("Upload berhenti karena error: ${e.javaClass.simpleName}")
+        }
+
+    private suspend fun runUpload(): Result {
         AppSettings.init(applicationContext)
         val token = tokenStore.getToken() ?: return fail("Belum login. Silakan login ulang.")
         val kind = inputData.getString(KEY_KIND)
@@ -53,7 +64,13 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val source = toSource(kind, Uri.parse(uriString)) ?: return fail("Sumber upload tidak valid.")
 
         ensureChannel()
-        setForeground(ForegroundInfo(NOTIF_ID, buildProgress("Menyiapkan upload...", 0, 0)))
+        try {
+            setForeground(ForegroundInfo(NOTIF_ID, buildProgress("Menyiapkan upload...", 0, 0)))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Tanpa notifikasi foreground, upload tetap jalan.
+        }
 
         return try {
             val scan = withContext(Dispatchers.IO) { UploadScanner.scan(applicationContext, source) }
@@ -101,6 +118,8 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                                 throw e
                             } catch (e: Exception) {
                                 // Dihitung sebagai gagal di bawah. File lain tetap dikirim.
+                            } catch (e: OutOfMemoryError) {
+                                // File terlalu besar untuk memori perangkat. Dihitung gagal, file lain tetap dikirim.
                             }
                             val d = done.incrementAndGet()
                             setProgress(workDataOf(KEY_DONE to d, KEY_TOTAL to total))
@@ -254,6 +273,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         private const val NOTIF_ID = 4101
         private const val NOTIF_DONE_ID = 4102
         private const val MAX_ATTEMPTS = 3
-        private const val CONCURRENCY = 3
+        // 1 file sekaligus: setiap file dimuat penuh ke memori (lalu Base64 dan JSON), jadi paralel bisa kehabisan memori.
+        private const val CONCURRENCY = 1
     }
 }
