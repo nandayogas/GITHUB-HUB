@@ -111,7 +111,7 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             }
 
             // Commit hanya dibuat jika semua file berhasil, supaya repository tidak setengah jadi.
-            val failed = targets.count { it.path !in blobs }
+            val failed = targets.count { !blobs.containsKey(it.path) }
             if (failed > 0) return failOrRetry("$failed file gagal dikirim.")
 
             // Jika ada file LFS, aturan di .gitattributes ikut diperbarui dalam commit yang sama.
