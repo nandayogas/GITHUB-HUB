@@ -9,7 +9,6 @@ import android.util.Base64
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
-import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.githubhub.app.ui.upload.LFS_MAX_BYTES
@@ -63,14 +62,9 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val overwrite = inputData.getBoolean(KEY_OVERWRITE, false)
         val source = toSource(kind, Uri.parse(uriString)) ?: return fail("Sumber upload tidak valid.")
 
+        // Sengaja tidak memakai setForeground: start foreground service dari worker bisa menjatuhkan
+        // proses secara asinkron di Android 14, dan error itu tidak bisa ditangkap di sini.
         ensureChannel()
-        try {
-            setForeground(ForegroundInfo(NOTIF_ID, buildProgress("Menyiapkan upload...", 0, 0)))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Tanpa notifikasi foreground, upload tetap jalan.
-        }
 
         return try {
             val scan = withContext(Dispatchers.IO) { UploadScanner.scan(applicationContext, source) }
